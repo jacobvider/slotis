@@ -1,0 +1,499 @@
+\documentclass[12pt]{spieman}  % 12pt font required by SPIE;
+%\documentclass[a4paper,12pt]{spieman}  % use this instead for A4 paper
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{graphicx}
+% \usepackage{setspace}
+\usepackage{tocloft}
+\usepackage{gensymb}
+
+\title{Adapting the Super-LOTIS optical telescope for NUV observations}
+
+\author[a]{Jacob Vider}
+\author[a]{Second Author}
+\author[b]{Third Author}
+\author[a,b,*]{Fourth Author}
+\affil[a]{University Name, Faculty Group, Department, Street Address, City, Country, Postal Code}
+\affil[b]{Company Name, Street Address, City, Country, Postal Code}
+
+\renewcommand{\cftdotsep}{\cftnodots}
+\cftpagenumbersoff{figure}
+\cftpagenumbersoff{table} 
+\begin{document} 
+\maketitle
+\tableofcontents
+
+\begin{abstract}
+ADD: One sentence with quantative results, one sentence stating significance
+The ultraviolet (UV) wavelength range is scientifically important for the study of transient events. However, nearly all UV transient observations are currently dependent on one instrument, the Ultraviolet and Optical Telescope (UVOT) aboard the Neil Gehrels Swift Observatory. An alternative to relying on space-based UV observations is to exploit the potential for near-UV (NUV) observations on the ground from well-positioned observing sites. To this end, we have developed an upgrade to Super-LOTIS (Livermore Optical Transient Imaging System), a 0.6-meter telescope located at Kitt Peak National Observatory (KPNO). Super-LOTIS has been used for over a decade in the search for optical counterparts of gamma-ray bursts. It is now being adapted for the first ground-based observations of transients in the ground-accessible NUV wavelengths (approximately 3000-4000 \AA). 
+In this paper, we discuss modifications for ground-based NUV transient observations. The existing telescope will be fitted with a custom NUV-optimized CCD camera, and the telescope mirrors have been re-coated for consistent NUV transmission. We will observe targets using filters in the U-band, which overlaps with the NUV, and conducting follow-up observations in the B,V, and R optical bands. An integrated camera control software will enable instantaneous communication during remote robotic observations. 
+We also discuss the calibration process for the UV optimization of a ground-based telescope, which includes adjustments to the data reduction pipeline. 
+
+% In order to ensure that Super-LOTIS observations reach the NUV range, we will calibrate Super-LOTIS observations to the Swift/UVOT U-band. We have simulated Super-LOTIS transient observations in the U-band and optical. 
+
+
+% In this paper, we discuss telescope adaptions for NUV observations, adjustments to the pipeline, and the utility of doing some NUV transient observations from the ground. 
+
+% We are modifying Super-LOTIS to increase its observing capabilities into the NUV. 
+% To this end, we have replaced the former optical CCD detector and camera with a NUV CCD camera from Princeton Instruments, outfitted with a custom flange. We also utilize a U-band filter which overlaps with the NUV range as well as a custom filter that mimics the Swift/UVOT response, and supplement NUV data with simultaneous observations in the B,V, and R- bands. Lastly, we have recoated the primary and secondary mirrors, to ensure consistent NUV transmission. 
+
+% Super-LOTIS will be fitted with a custom NUV-optimized CCD camera, and the telescope mirrors have been re-coated for consistent NUV transmission. We will be observing targets using filters in the U-band, which overlaps with the NUV, and conducting follow-up observations in the B,V, and R optical bands. We also discuss an integrated camera control software for remote, instantaneous communication between telescope components. In order to ensure that Super-LOTIS observations reach the NUV range, we will calibrate Super-LOTIS observations to the Swift/UVOT U-band. We have simulated Super-LOTIS transient observations in the U-band and optical. 
+
+% Super-LOTIS is taking advantage of advances in detector technology. 
+
+\end{abstract}
+
+% Include a list of up to six keywords after the abstract
+\keywords{}
+
+% Include email contact information for corresponding author
+{\noindent \footnotesize\textbf{*}Fourth author name,  \linkable{myemail@university.edu} }
+
+% \begin{spacing}{2}   % use double spacing for rest of manuscript
+
+\section{Introduction}
+ADD: why transient astronomy is becoming increasingly multiwavelength, benefits of ground-based UV, the contributions of this work are..., 
+\label{sect:intro}  % \label{} allows reference to this section
+% 1. once upon a time: We are interested in studying transients, in the uv. we are also interested in multiwavelength observations
+
+Transient events are astronomical phenomena characterized by extreme changes in brightness over short timescales. They are often caused by violent, energetic interactions between various types of stars and stellar remnants. 
+
+The study of transients was identified as one of the highest priority areas of interest in the 2020 Decadal Survey in Astronomy and Astrophysics. \cite{decadal2020} \cite{decadal2020} The time-domain community has seen a corresponding rise in surveys dedicated to the study of transients in the optical, X-ray, and gamma-ray wavelength range. 
+
+1. static sky has been well-imaged in most EM bands
+
+(ZTF in optical - ZTF paper, eROSITA - x ray - find paper, SKA - radio, VRO - optical to NIR, Roman, DESI). 
+
+GALEX - https://iopscience.iop.org/article/10.1088/0004-637X/766/1/60/pdf
+
+ Transient observations in the ultraviolet (UV) range are valuable, because the UV range is uniquely sensitive to hot sources. (Sagiv et al 2014, Kulkarni et al 2021)
+ UV telescopes can provide the earliest notifications of the initially hot (~$10^4$ K) explosive transients. 
+ - UV emission from core-collapse supernovae (SNe) and early-epoch SNe 1a, revealing a “bump” in the light curve in the UV, which can provide insight into the nature of SNe progenitors. \cite{Hosseinzadeh2022}\cite{Hosseinzadeh2023} \cite{Milne2013} 
+ - UV is valuable for observing hot emitting sources, such as Tidal Disruption Event (TDE) candidates [citation] and other non-supernovae transients. 
+ Additionally, many transients remain bright in the UV for extended periods, providing the opportunity for spectroscopic analysis of EM emission following a transient event. (Gezari 2013)
+ 
+ 
+2. every day: we have used x telescopes to study transients
+
+It has additionally been demonstrated that we can improve our characterization of transients by observing the same target in multiple wavelength ranges. (Gezari 2013) In one example, serendipitous observations by the Palomar Transient Factory (PTF) optical telescope, and the UV telescope GALEX detected a SN11n target with a quickly rising UV light curve. (Ofek 2010 - https://iopscience.iop.org/article/10.1088/0004-637X/724/2/1396) The light curve indicated a delayed shock breakout through a dense circumstellar medium. In a different case, data from a separate optical telescope was used to find SNe targets, and GALEX searched for indications of shock breakouts at those locations, resulting in the discovery of two Type IIP SNe. Following this success, the GALEX Time Domain Survey (TDS) was coordinated with the optical Pan-STARRS1 Medium Deep Survey (PS1 MDS). UV-variable sources located in the PS1 MDS fields were first detected by GALEX, and then a multiwavelength catalog was used to classify the targets and identify the hosts. The analysis provided a catalog of over a thousand UV variable sources, which are classified based on multiwavelength data. 
+
+3. until one day: We need more telescopes to look at transients, in the UV
+
+ However, few surveys are dedicated to transient observations in the ultraviolet (UV) range. nearly all UV transient observations are currently dependent on a single space telescope, the UV and Optical Telescope (UVOT) aboard NASA’s Neil Gehrels Swift Observatory. \cite{Modiano2022}\cite{decadal2020}
+The primary survey that has looked at transient events in the UV range is the UV and Optical Telescope (UVOT) aboard \textit{Swift}. 
+ Data collected from the Swift/UVOT instrument demonstrates the scientific importance of the UV range in transient observations. Swift/UVOT has followed up on the detection of binary neutron star merger gravitational waves (GW) 170817, finding evidence of rapid cooling of the ejecta, and a steep UV emission which indicates R-process nucleosynthesis. \cite{Arcavi2018} \cite{Evans2017} 
+The Hubble Space Telescope (HST) has ultraviolet (UV) capabilities, but is not designed to frequently conduct new transient observations.  NASA is developing the UVEX mission, to launch in 2030, which will similarly provide a large field-of-view UV imager that observes the sky on a regular cadence and is designed with transient follow-up in mind. 
+An upcoming telescope, ULTRASAT, will provide complimentary time-domain data in the UV (230-290 nm) range. It is scheduled for launch into geostationary orbit in late 2028, and will collect months-long light curves from a single predetermined patch of the sky, at high (minutes) cadence. ULTRASAT is significant for its high grasp, large field of view, and fast slewing capabilities, rendering a large fraction of the sky instantaneously accessible. It will focus on studying mergers of binaries involving neutron stars, and supernovae.
+
+
+
+5. because of that: Ground-based instruments might be able to fill that need 
+
+Ground-based telescopes, while unable to reach the FUV due to the atmospheric cutoff, can and should be used in conjunction with space-based instruments. Above the ground-based cutoff of around 3200 \AA, these instruments can conduct a significant portion of NUV transient observations. They can also be cheaper, easier to maintain, and last longer than space-based telescopes. A previous comparison between Swift/UVOT and an optical ground-based system found that Swift/UVOT detected more NUV SNe 1a emission features \citep{Milne2013}. Since then, advances in detector technology have produced NUV CCD cameras with increased sensitivity in the NUV, and opening up an opportunity to revisit NUV observations from the ground.
+
+The Superlotis telescope will be able to extend further into the ultraviolet than previous ground-based instruments. 
+
+
+Super-LOTIS (Livermore Optical Transient Imaging System) is a ground-based 0.6-meter reflective Cassegrain telescope, located at Kitt Peak National Observatory (KPNO). 
+The telescope was designed for early observations of GRB targets with a 17 'x 17' field of view (FOV) and rapid slewing capabilities. 
+
+--- value of observing specific transients sources in follow-up observations 
+--- spectroscopy? discussion of adding a spectrograph in the future??
+% [longer history of telescope adaptions]
+Formerly known as LOTIS, the telescope has been equipped with a range of optical CCD cameras, detectors, and filters over the years. 
+
+Figure 3 shows a timeline of Super-LOTIS telescope adaptions from 1996 to the present.The LOTIS telescope started routine operations in October, 1996. It was renamed the Super-LOTIS telescope in 1997, after its motor drive was refurbished, a CCD camera was installed, and it was placed at a remote site for dedicated observation. [5] It has contributed meaningfully to the study of optical counterparts of Gamma Ray Bursts (GRBs), participating in the observation of the GRB10921 optical afterglow, which was the first GRB localized by HETE-2. [6] Super-LOTIS has also observed other GRB targets [7][8][9]. From 1999 to 2003, it was configured with a prime focus imager, in order to better observe the large Burst and Transient Experiment (BATSE) error boxes [10], and observed a sample of δ Scuti stars [11]
+
+Now, it is being adapted for near-ultraviolet (NUV) transient observations. The upgraded telescope will continue to follow up on transient targets identified by ground-based robotic transient finders, upcoming large-scale surveys, and future space-based missions.
+
+This paper presents the design, laboratory characterization, and expected performance of the first NUV-optimized upgrade to the Super-LOTIS telescope. We characterize detector quantum efficiency, filter transmission, mirror reflectivity, and expected system throughput, and demonstrate through simulations that the upgraded system can recover a significant fraction of the science currently performed by Swift/UVOT in the ground-accessible NUV.
+
+In Section \ref{sect:instrument}, we discuss telescope adaptations, and how they contribute to changes in system throughput for optical and NUV observations. The optical detector has been replaced by a NUV CCD camera (\ref{sect:detector}), new broadband filters improve transmittance in the NUV and optical wavelengths (\ref{sect:filter}), and the mirrors have been re-coated to ensure consistent NUV performance (\ref{sect:mirror}). An integrated camera control system has been developed for ease of communication during robotic observations, outlined in Section \ref{sect:software}. In Section \ref{sect:model}, we simulate Super-LOTIS observations from the ground. We find the expected atmospheric extinction at our observing site (Section \ref{sect:atmo}), and then fold the spectrum of three Type 1a SNe targets (introduced in Section \ref{sect:sn1a}) into the instrument response. We will compare simulated Super-LOTIS observations with the Swift/UVOT instrument. We are predominantly interested in NUV observations with U-band filters (Section \ref{sect:uband}), but we also plan to observe these targets using optical filters (Section \ref{sect:multiband}). Super-LOTIS will provide a roadmap for future ground-based UV surveys. Finally, Section \ref{sect:discussion} contains a proposed timeline for project next steps. 
+
+\section{Instrument Modifications}
+\label{sect:instrument}
+
+
+\begin{figure}[h!]
+    % \centering
+    \includegraphics[width=0.25\textwidth]{telescope.png}
+    \caption{Picture of the NuTrans telescope at KPNO in late 2003. From 1999 to 2004, the telescope was configured with a prime focus imager (not shown). This further increased the FOV to provide improved coverage of the large Burst and Transient Source Experiment (BATSE) error boxes. \cite{Williams08} .}
+    \label{}
+\end{figure}
+
+The instrument throughput measures....[cite sources]. It can be calculated with the formula $T(λ)=QE(λ)×M1​(λ)×M2​(λ)×F(λ)×A(λ)$
+
+
+once upon a time: superlotis was an optical telescope, designed for observing objects in the visible range.
+It was previously fitted with the Spectral Instruments 800 Series CCD camera, EEV 42-40 detector, and filters in the V, R, I, and H-alpha bands. \cite{Park98} This made Super-LOTIS ideal for transient observations in the optical range. It followed up on Swift/UVOT GRB observations in the I and R bands. 
+In order to expand its observing capabilities into the ultraviolet range, we made a number of adaptions to the instrument. First, we replaced the former optical CCD detector and camera with a NUV CCD camera from Princeton Instruments, outfitted with a custom flange. The CCD camera has modifications that will increase the quantum efficiency of the instrument, increasing the number of photons that are able to enter the telescope in the NUV range. Additionally, in order to ensure that our telescope is calibrated to an existing system, it is necessary to ensure that the instrument is accurately calibrated to a standardized system. The Swift/UVOT is the primary telescope that looks at transients in the NUV. Since Swift has a lot of data available, we are calibrating our instrument to the swift/uvot.We also utilize a custom U-band filter that mimics the Swift/UVOT response in the NUV range, and supplement NUV data with simultaneous observations in the B,V, and R- bands. Lastly, we have recoated the primary and secondary mirrors, to improve NUV transmission.
+
+
+[Here we report on the process to modify Super-LOTIS to increase its observing capabilities into the NUV.]
+
+[Instrument response - what is it, and how it is calculated. we want to change the instrument response in the UV range]
+[make sure that telescope components calibrated to standardized system. what does that mean?]
+
+Here we report on the process to modify Super-LOTIS to increase its observing capabilities into the NUV. \textbf{[We want to increase observing capacibilities in the NUV because...]}
+To this end, we have replaced the former optical  \textbf{[This will increase the wavelength range that we can observe because ...] }
+
+[The Swift/UVOT is the primary telescope that looks at transients in the NUV. Since Swift has a lot of data available, we are calibrating our instrument to the swift/uvot.]
+We also utilize a custom U-band filter that mimics the Swift/UVOT response in the NUV range, and supplement NUV data with simultaneous observations in the B,V, and R- bands. Lastly, we have recoated the primary and secondary mirrors, to improve NUV transmission.
+
+2.1 calibration
+
+Once telescope components have been replaced, the next step is to ensure that the Super-LOTIS instrument is accurately calibrated to a standardized system. \cite{Bessell2005} This provides an upper bound for the amount of information that can be derived from the Super-LOTIS telescope, and ensures accurate color measurements. \cite{Buton2013} Swift/UVOT has collected almost two decades worth of observational data, and the Swift/UVOT U-band aligns with the NUV range. Thus, we have chosen to calibrate Super-LOTIS NUV observations to the Swift/UVOT U-band magnitudes. \cite{Poole} \cite{NSF}
+
+First, we generate a model for the percentage of light, produced by a transient or other source, that will eventually enter the Super-LOTIS system. 
+For ground-based telescopes, this is a function of both instrument throughput, and optical transmittance through an atmosphere. Super-LOTIS has undergone numerous adaptations that increase the amount of light entering the system in the NUV range. 
+
+Instrument modifications have enabled new observations in the NUV. Super-LOTIS has been outfitted with the SOPHIA XO 2048b NUV CCD detector, and filters in the U, V, B, and R-bands. The mirrors have also been re-coated. 
+
+Instrument throughput is a measure of the percentage of photons that reach the ground, from the percentage of photons
+Individual components of Super-LOTIS instrument throughput can be measured in the laboratory to produce a hypothetical model. This section details the process for measuring of camera quantum efficiency, filter transmission, and mirror reflectance. 
+
+
+
+\subsection{NUV CCD detector}
+\label{sect:detector}
+
+Super-LOTIS uses an updated detector with NUV capability, the SOPHIA XO 2048b, which is a back-illuminated CCD camera developed by Princeton Instruments. The camera is optimized for NUV detections with a proprietary BUV coating. It also comes equipped with an ArcTec thermoelectric cooling technology. Air is drawn into the camera by an internal fan located on the rear of the camera. Alternatively, the camera can use air cooling, or an external coolant. Low camera temperatures reduce the presence of thermally induced dark current, which may cause excess noise in the image. Features of the detector are outlined in Table 2. 
+
+% Quantum efficiency (QE), or detector sensitivity, is the fraction of incoming photons that interact with the silicon inside of a charged-coupled device (CCDs), producing an electric charge.  
+
+
+\begin{figure}[h!]
+    % \centering
+    \includegraphics[width=\textwidth] {CCD_custom.png}
+    \caption{Focal plane assembly for NuTrans Telescope with the Sophia-XO-2048BUV-132 camera from Princeton instrument. The camera has a custom flange with integrated pump purge lines and UV Fused Silica (UVFS) window. A Unblitz CS45 shutter is attached directly to the flange before the UVFS window. The flange is mounted on a tip-tilt and defocus stage that interfaces to the filter wheel assembly on telescope adapter (not shown).}
+    \label{}
+\end{figure}
+\textbf{}
+\begin{table}[h!]
+\centering
+\caption{SOPHIA XO 2048b CCD Camera Properties}
+\begin{tabular}{|l|c|}
+\hline
+Property & Value \\
+\hline
+Temp min & -90 \degree C\\
+Temp max & 70 \degree C\\
+% Power & \\
+% Cooling & ArcTec TE\\
+Pixel Resolution & 2048 x 2048 \\
+Pixel Size & 15 x 15 $\mu$m \\
+Imaging Area & 30.7 x 30.7 mm \\
+% ADC & 16 bit \\
+\hline
+\end{tabular}
+\caption{The camera is kept at 90 \degree C during imaging to reduce dark currents-induced noise. The Sophia-XO 2048 NUV CCD camera has a greater pixel size than its predecessor. This allows it to collect more photons, increasing camera sensitivity.}
+\end{table}
+When an incoming photon interacts with the silicon material inside of a charged-coupled device (CCDs), the interaction generates a free electron. Quantum efficiency (QE) measures the percentage of incoming photons that are converted into an electric charge and detected by the readout electronics. \cite{Janesick2001} Figure 3 compares the quantum efficiency of the Sophia XO 2048b camera and the optical 800 Series camera and detector, in the near-UV range. It is observed that the NUV-optimized CCD has a higher quantum efficiency in the NUV range than its optical counterpart. This enables the detector to catch a higher number of photons in the NUV range, so we will be able to observe more targets in the bluer range. 
+How does this CCD work?
+The Sophia XO 2048 
+
+\begin{figure}[h!]
+    % \centering
+    \includegraphics[width=\textwidth] {QE.png}
+    \caption{Quantum efficiency (QE) for the Sophia XO 2048 CCD camera (blue) and the optical 800 Series camera and detector (red). That the optical camera cuts off around 3500 Angstroms. The average QE of the Sophia detector in the NUV range (3000-4000 \AA) is 0.24\%. QE data was provided by the manufacturers. The NUV (3000-4000 /AA) range on the left end is highlighted in yellow.}
+    \label{}
+\end{figure}
+
+
+% We have evaluated detector sensitivity in the laboratory. Incoming light intensity is caught by the photo-diode, and measured in photons/second. This is compared with the output electrical flux, in electrons/second. This process is shown in Figure 2.
+% The camera takes science, bias, and dark images. Bias and dark images are subtracted from the science images to produce a calibrated image, to provide an output electrical flux. 
+%It is observed that the NUV-optimized CCD has a higher quantum efficiency in the NUV range than its optical counterpart. This will enable observations of targets in bluer wavelengths. 
+
+\begin{figure}[h!]
+    % \centering
+    \includegraphics[width=\textwidth] {QE_setup.png}
+    \caption{Quantum efficiency (QE) is the percentage of incident photons that a CCD camera can convert into electrons. A fraction of incident photons are caught by the 45 \degree pick-off mirror, so that their intensity can be evaluated by a photodiode. This intensity value can be converted into photons/second for a given wavelength. Simultaneously, the CCD camera uses incoming protons to produce an image. The electrical flux (electrons/second) of the final image can be observed. The output electrical flux is then compared with the flux of incoming photons, to determine the charge lost. Predefined regions of the detector are selected for analysis, accounting for spatial variance.}
+    \label{}
+\end{figure}
+
+%science, dark, and bias images. Bias and dark images are subtracted from the science image, 
+
+% QE for the Sophia XO 2048 CCD camera was provided by the manufacturer. It is shown in Figure 3. 
+% Camera sensitivity for the is shown Figure 3. 
+
+
+\subsection{Filter transmission curves}
+\label{sect:filter}
+
+Transmission curves of broadband UV and optical filters were measured in the laboratory. Their characteristics were compared to reference transmission curves from the manufacturers.
+
+Table 2 compiles the characteristics of filter transmission measured in the laboratory, reference curves from Chroma Technology, and transmission curves for filters used by Swift/UVOT. It is suggested that R-band observations may complement existing data. However, Swift/UVOT does not collected data in the R-band. Thus, the R-Sloan filter from the Sloan Digital Sky Survey (SDSS) was analyzed and compared to an R-Sloan filter measured in the laboratory.
+
+The Full Width at Half Maximum (FWHM) and Central Wavelength (CWL) can reveal the overall shape of the curve, and differences in these values can indicate red- and blue-shifting in the data.\cite{Poole07}
+
+% \subsubsection{FWHM and CWL calculations}
+% \label{sect:fwhm}
+
+
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{|c|c|}
+\hline
+\textbf{Reference} & \textbf{Measured} \\\hline
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{Filter} & \textbf{CWL (\AA)} & \textbf{FWHM (\AA)} \\\hline
+UVOT-B & 4392 & 975 \\\hline
+UVOT-V & 5468 & 769 \\\hline
+SDSS R-Sloan & 6175 & 1149 \\\hline
+Chroma B-Bessell & 4400.0 & 908.1 \\\hline
+Chroma V-Bessell & 5375.0 & 832.1 \\\hline
+Chroma R-Sloan & 6250.0 & 1417.4 \\\hline
+\end{tabular} &
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{Filter} & \textbf{CWL (\AA)} & \textbf{FWHM (\AA)} \\\hline
+Knight U-band & 3447.1 & 698.7 \\\hline
+Chroma U-band & 3462.4 & 763.5 \\\hline
+B-Bessell & 4431.1 & 910.9 \\\hline
+V-Bessell & 5337.7 & 777.7 \\\hline
+R-Sloan & 6267.5 & N/A \\\hline
+\end{tabular} \\\hline
+\end{tabular}
+\caption{Expected (left) and observed (right) characteristics of filters used by the Super-LOTIS telescope. The Full Width at Half Maximum (FWHM) describes the width of the distribution curve at half of its maximum value, and the Central Wavelength (CWL) is the midpoint between the wavelengths at half-maximum.}
+\label{tab:reference_measured_filters}
+\end{table}
+
+\subsubsection{Transmission test setup}
+\label{sect:setup}
+
+Figure 2 shows the experimental test setup used for measuring filter transmission curves. Light is emitted from a deuterium (D2) lamp, selectively transmitted through broadband filters, and then collected by the Ocean Optics Spectrometer. Optical fibers carry the light from the D2 source to the filter, and from the filter to the spectrometer. A D2 lamp provides a continuous source of light in the 2000-7000 Angstrom range, which contains the U, V, B, and R bands. We normalize the spectrum for individual filters with the reference source spectrum for the D2 lamp. 
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\textwidth]{setup.png} 
+\caption{Upper: Setup for the filter transmission test. Light from the D2 lamp (2000-7000Å) passes through the input optical fiber, selectively transmits through the filter, and then is passed through a second optical fiber, where it is picked up by the Ocean Optics Spectrograph. Lower: Setup for acquiring the reference spectrum from the D2 lamp without the filter. The spectrum from the filter transmission test is then normalized by the reference spectrum to reveal the filter transmission curve.}
+\label{fig1}
+\end{figure}
+
+\subsubsection{Optical transmission curves}
+\label{sect:optical}
+
+The expected characteristics of optical transmission curves are compared to the observed characteristics of curves in the same wavelengths. The CWL and FWHM of the measured filters compared to the reference measurements, shown on the right side of Table 1, indicate that the V-Bessell filter is redder than its Chroma reference. This is verified by plots of the V-Bessell curve in the upper middle of Figure 4. Transmission for the R-Sloan filter cuts off around 6600 Angstroms, so the FWHM of the R-Sloan filter could not be identified. Additionally, Figure 4 reveals that the laboratory data is noisier than the reference measurements. The noise may indicate the presence of external light sources. 
+
+\begin{figure}[h!]
+    % \centering
+    \includegraphics[width=\textwidth] {optical.png}
+    \caption[Filter transmission curves]{Filter transmission curves in the B, V, and R-bands. Upper: Comparison of laboratory measurements and the expected filter transmission curves from the manufacturer, Chroma Technology, for optical filters in the B,V, and R bands. Lower: The B and V-band filter transmission curves are compared to their respective Swift/UVOT filters, and the meaured R-Sloan filter transmission curve is compared to the R-Sloan filter used on SDSS. The absolute difference is calculated by taking the absolute value of the difference between the ground-based and space-based filters in each band. Absolute difference shows that the the B-Bessell filter transmission curve (lower left) and the R-Sloan filter transmission curve (lower right) have higher amplitudes than the Swift/UVOT and SDSS transmission curves in the same bands. Also, the V-Bessell filter transmission curve (lower middle) is blueshifted compared to the UVOT-B filter transmission curve. Absolute difference also highlights the differences in FWHM between transmission curves.}
+    \label{fig3}
+\end{figure}
+
+\subsubsection{U-band transmission curves}
+\label{sect:uband}
+
+Ground-based observations of targets in NUV wavelengths utilize filters that have a similar transmission curve to the U-band filter on the Swift/UVOT telescope. Figure 5 compares the transmission curves of two custom U-band filters, fabricated by Chroma Technology and Knight Optics, to the transmission curves of the U-band filter used by Swift/UVOT. The full transmission curve, which includes the Swift/UVOT instrument response is also represented. \cite{Poole07} \cite{SVO2012} \cite{SVO2020}
+
+The peaks of the absolute difference curves indicate that the Swift/UVOT filter has a larger FWHM than both ground-based filters. Additionally, the “bump” in the Swift/UVOT transmission curve at 4750 Angstroms is not replicated in plots for the manufactured filters. 
+
+
+\begin{figure}[h!]
+\centering
+\resizebox{0.8\textwidth}{!}{\includegraphics{uv.png}}
+\caption{Swift’s UVOT-U compared to filters developed by Chroma (top) and Knight Optics (bottom). The offset curves for both filters are the absolute value of the difference between the data measured in the laboratory, the individual filter transmission curve (solid black line), and the full filter transmission curve (dashed gray line).}
+\label{fig4}
+\end{figure}
+
+\subsection{Mirror re-aluminization}
+\label{sect:mirror}
+
+The primary and secondary mirrors of Super-LOTIS have been recoated with antireflection (AR) Aluminum coating. Figure 7 shows the typical reflectance for a bare aluminum coating, by the Sunnyside coating lab [citation/reference]. This is compared to the standardized plot of reflection-wave dependence for bare aluminum, produced by the National Institute of Standards and Technology (NIST). NIST measures standardized aluminum coating using a flash deposition process, in which evaporated aluminum material condenses onto the mirror surface, at a pressure of 5x10-7 Torr and a rate of 300 angstroms/second, for a total thickness of 900 angstroms. The coating is then aged for two years, which enables the stabilization of the material, and a decrease in reflectance for bluer wavelengths. \textbf{TODO: show the overall y-axis (not just .885 - 0.920)}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\textwidth]{Al_coating.png} 
+\caption{Calibrated reflectance of the aluminum coating for the Large Binocular Telescope’s (LBT) right-hand side M3 tertiary mirror. [A bare aluminum coating that is 1000 angstroms thick was deposited at 74 angstroms/second, at 4.6x10-6 Torr.] Reflectance of a single microscope slide witness sample was measured in the optical range, using the Minolta CM-600 Spectrophotometer. Calibrated reflectance was found by averaging three measurements, and then multiplying by a calibration constant.}
+\label{fig1}
+\end{figure}
+
+\section{Integrated camera control system}
+\label{sect:software}
+
+Quick communication between the Super-LOTIS system components is essential for the detection of transient sources with short exposure times. 
+A control computer (“slotis”), located at the University of Arizona, sends commands and receives information from the Super-LOTIS software computers located at KPNO. These include the Sophia camera, telescope control software (“TCS”), filter transmission wheel, and local KPNO weather stations. This process is outlined in Figure 8. 
+% \textbf{TODO: add more details about software.}
+% \textbf{Question: shild software be a different paper? or it;s own proceedings? seems like a lot of information could be added, and a lot of it is unrelated from the camera construction/design + data}
+
+% Camera data is outlined in Table 3. 
+% The Sophia camera sends images and associated image data to the slotis status server script. This script also receives confirmation messages from the camera, filter wheel, and telescope, and local weather data, from the Temptrax temperature sensor, Met One weather station, Boltwood cloud sensor.
+
+% as a raw file, along with associated image information, to the server script as a 
+
+
+% Local atmopheric conditions are quieried from the Met One weather station, which provides temperature, humidity, wind speed, and wind direction. We also utilize a Boltwood cloud sensor, to measure local cloud cover. 
+
+% the telescope control software (“TCS”), a software for SOPHIA CCD camera functions. In addition, a filter transmission wheel enables easy filter selection, and local atmospheric conditions are queried from two weather stations.
+% Science image exposures for transient targets range from 30 - 180 seconds, and successful transient observations depend on quick communication between system components. Thus, we have implemented a TCP socket connection for quick communication between devices. The main computer (“slotis”) is the server, and it sends and receives information from the client computers, which control the telescope, camera, filter wheel, vacuum pressure, and local weather stations. Figure x shows the socket connection between system components.
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\textwidth]{socket_diagram.png} 
+\caption{Software components communicate over a TCP socket connection. The control computer ("slotis") runs a scheduler script, which outlines transient targets for nightly observation, and sends commands to the telescope control system ("TCS"), filter wheel, and Sophia camera. Image and data files are then sent to the slotis server script, where they are converted to a FITs file format. Camera and telescope data populates the FITs file header. The slotis server script also regularly queries local weather information, from the Temptrax temperature sensor, Met One weather station, and Boltwood cloud sensor. The camera status, telescope observing location, current filter, and local weather can be viewed from a GUI. Finally, an additional slotis script analyses data.
+
+% Software components communicate over a TCP socket connection, which enables fast and reliable communication. 
+
+
+% The control computer, slotis, sends commands from a scheduler script to the Sophia camera computer, TCS
+% sends and receives information from the camera computer, TCS, and the pressure gauge, filter wheel, and weather stations. A script that manages camera functionality has been implemented on the camera computer. This script is used to start an exposure, bias, or dark measurement. It also has getters and setters for camera temperature, shutter mode, ADC analog gain, and exposure time. Once the camera computer has taken an exposure, it generates a FITs image file and associated header. The control computer will then pull the FITs file image and accompanying data from the camera computer and extract additional information from the telescope computer to complete the FITs file header.
+
+}
+\label{fig8}
+\end{figure}
+
+% \subsection{Camera Computer}
+% \label{sect:camsoftware}
+
+The camera computer controls hardware settings for the SOPHIA 2048b NUV CCD detector. A script that manages camera functionality has been implemented on the camera computer. This script is used to start an exposure, bias, or dark measurement. Bias and dark images are subtracted from the science images to produce a calibrated image, to provide an output electrical flux. Camera commands are outlined in Table 4. 
+
+% Camera commands are defined in the camera.cpp script using variables from the Picam API, and accessed in the server.c script. A TCP socket connection is created using the camserver.c and camclient.c scripts, enabling the user to open an internal camera socket and send commands to the camera. Finally, the camera_client.py runs the c scripts in a subroutine. Camera commands are outlined in Table x. 
+
+\begin{table}[h!]
+  \centering
+    \begin{tabular}{|l|l|}
+        \hline
+        \textbf{Command} & \textbf{Type} \\ \hline
+        Science          & Image         \\ \hline
+        Bias             & Image         \\ \hline
+        Dark             & Image         \\ \hline
+        Burst            & Image         \\ \hline
+        ADC analog gain  & Getter, Setter \\ \hline
+        Exposure time    & Getter, Setter \\ \hline
+        Temperature      & Getter        \\ \hline
+        Shutter mode     & Getter        \\ \hline
+        ROIs             & Getter, Setter \\ \hline
+        Binning          & Getter, Setter \\ \hline
+        Readout speed    & Getter        \\ \hline
+        Bit depth        & Getter        \\ \hline
+    \end{tabular}
+    \caption{The camera computer can take science, bias, and dark images, or multiple images at a time using the "burst" command. It can also get and set values associated with designated camera variables.}
+\end{table}
+
+\section{Simulating Super-LOTIS data}
+\label{sect:model}
+% To see how this system will reach closer to the UVOT system than other, optically-optimized systems
+
+To see how the Super-LOTIS system will reach closer to the Swift/UVOT system than optically-optimized telescopes, we fold the flux of sample stars into the instrument response curves for both systems, and then compare the wavelength range of that each system can observe. The Swift/UVOT instrument response is a product of the telescope primary mirror geometric collecting area, mirror reflectivity, filter transmission curves, and detector quantum efficiency. \cite{Poole07} In order to calibrate adequate comparison between the Swift/UVOT and Super-LOTIS systems, atmospheric extinction is included for the ground-based instrument.
+
+% To see how this system will reach closer to the UVOT system than other, optically-optimized systems
+
+
+
+% The next step is to fold the spectrum of sample transient targets into the Swift/UVOT instrument response, and the Super-LOTIS response curve. Then, it will be possible to compare the magnitudes of flux 
+
+\subsection{Atmospheric transmission}
+\label{sect:atmo}
+
+For a ground-based instrument, the atmospheric absorption in the observing wavelength range reduces the intensity of received light. Extinction is dependent on elevation, zenith of the target object, and atmospheric conditions. \cite{Buton2013} In these simulations, we assume photometric conditions. 
+% [Buton 2013 provides an atmospheric model for evaluating extinction.]
+
+In Figure 9, we compared the atmospheric extinction at four different observing sites. The bottom panel shows the curves normalized to the Apache Point Observatory (APO). It is evident that UV transmission does not drop below 50\% until roughly 3300 \AA, and still has some limited transmission down to 3000 \AA. The typical drop off in performance below 3800 or 4000 \AA\ for ground based instruments is usually the result of filters and detector performance, but not an intrinsic property of the atmosphere. Additionally, the shape of the transmission lines are consistent between sites, even as the peak values vary, which suggests that increasing the exposure time can account for the difference in atmospheric absorption. In these models, we assume 
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\textwidth]{Atmo_trans.png} 
+\caption{Upper: Atmospheric transmission at different wavelengths at Mauna Kea (solid black line, Buton et al. 2013), La Palma (solid green line,King. 1985, Apache Point Observatory (red dashed line, Davenport 2015), and Kitt Peak National Observatory (solid blue line, included in IRAF). APO and LaPalma span the entire 3000-4000 \AA\ range, while Kitt Peak National Observatory (KPNO) and Mauna Kea cut off around 3300 and 3400 \AA, respectively. Lower: Atmospheric transmission, normalized to APO.}
+\label{fig1}
+\end{figure}
+
+
+\subsection{Sample Supernovae Type 1a targets}
+\label{sect:sn1a}
+
+Type 1a Supernovae (SNe) are also referred to as standardizable candles. They have a uniform brightness in the optical wavelengths, and can be used to measure cosmic distances. Figure 10 shows the light curves of three SNe 1a targets in the UV and optical. Variations in UV spectra might indicate differences in progenitor metallicities. [Milne 2013] 
+% However, they have different UV spectra, as measured in the HST spectra, and different peak luminosities.
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\textwidth]{sn1a_scaled.png} 
+\caption{The top panel plots the spectra of SNe 1992A (blue), 2011by (orange), and 2011fe (green) on a log scale. SN 1992A [Kirshner et al. 1993] has a great UV-optical spectrum near its peak, making it a good source for comparisons. SNe 2011by and 2011fe [Foley 2013] have extremely similar optical light-curve shapes, colors, and spectra. The bottom panel shows the other two spectra normalized to SN 1992a in the optical, revealing variations in the UV wavelengths.}
+\label{fig1}
+\end{figure}
+% HST/CTIO spectrum of SN 1992A in blue is compared with the SN 2011by [Foley \& Kirshner 2013] in orange, and SN 2011fe [Foley 2013] in green. 
+
+\subsection{Folding SNe 1a targets into the U-band}
+\label{sect:folding}
+
+Super-LOTIS observations of SNe 1a targets can be simulated in the NUV range. The spectrum is folded into the NUV CCD camera quantum efficiency, mirror reflectivity, atmospheric transmission, and U-band filter transmission curves.
+
+The standardized plot of reflection-wave dependence for bare aluminum from NIST (Section 2.5) is used as the input mirror reflectivity curve, because NIST values are available in the UV range. However, it should be noted that the reflectance of Super-LOTIS mirrors may be lower than the NIST standard due to differences in the Aluminum material deposition process. The mirror reflectivity curve is multiplied twice, to account for light bouncing off of two mirrors. Atmospheric extinction is included in this calculation for broadband filters, such as the U-band. The atmospheric transmission curve at Apache Point Observatory is used in this calculation due to the availability of data in the UV range and APO's relative proximity to our observing site, KPNO (Section 3.1). 
+
+Figure 11 simulates NUV observations of SNe 1a targets for the Super-LOTIS telescope and Swift/UVOT instruments. The top panel shows SNe 1a targets viewed through three filters from the Super-LOTIS instrument. The bottom panel highlights the difference in peak magnitude between the Super-LOTIS and Swift/UVOT observations. These lines also have a similar shape. Taken together, we can infer than increasing exposure time of Super-LOTIS observations will allow us to conduct similar science. 
+This is further demonstrated by Table 4, which shows the percentage of flux bluer than 3400 \AA for each filter and SN1a target. 
+
+% We are interested in sim
+% Figure 11 shows the 
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\textwidth]{spectral_folded_blue.png} 
+\caption{Upper: SNe 1a flux observed by the Super-LOTIS telescope for the ground-based Chroma (blue) and Knight (green) filters, and the Swift/UVOT U-band filter (black).  
+Lower: SNe 1a observations using the Swift/UVOT U-band filter is shown for the Super-LOTIS telescope (black), and the Swift/UVOT instrument (yellow). Simulated flux curves from the Swift/UVOT are have a higher magnitude than the Super-LOTIS telescope. These curves are also similar in shape.}
+\label{fig1}
+\end{figure}
+
+\begin{table}
+    \centering
+        \begin{tabular}{|l|l|c|c|c|}
+            \hline
+            Instrument & Filter & 1992a & 2011by & 2011fe \\
+            \hline
+            Super-LOTIS & Knight & 22.96 & 28.86 & 28.31 \\
+                        & Chroma & 20.79 & 26.89 & 26.30 \\
+                        & Swift/UVOT & 19.31 & 25.30 & 24.78 \\
+            \hline
+            Swift/UVOT & Swift/UVOT & 25.00 & 32.34 & 31.54 \\
+            \hline
+            \end{tabular}
+    \caption{The percentage of flux between 3000-3400 \AA\ was calculated for data shown in Figure 11. The flux observed by the Super-LOTIS telescope and three different U-band filters is compared with the Swift/UVOT instrument. The Super-LOTIS telescope, paired with the Knight filter, observes a collects a similar fraction of flux blueward of 3400, to the Swift/UVOT instrument. This suggests that Super-LOTIS will have similar observing capabilities in the U-band.}
+\end{table}
+
+\subsection{Multi-band Super-LOTIS observations}
+\label{sect:multiband}
+
+Super-LOTIS will also follow up with observations in the B, V, and R-bands. Figure 12 shows the flux of SNe 1a targets observed by Super-LOTIS in the U-band and optical filters.
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\textwidth]{spectral_folded_optical2.png} 
+\caption{Simulated observations of SNe 1a targets from the Super-LOTIS telescope across the UV and optical range. Spectra is folded into the U,B and V filters utilized by the Swift/UVOT filters, and the R-band filter from SDSS. Differences in peak flux and the shape of the curve indicate that, while the Super-LOTIS instrument will be able to observe across the optical spectrum, it is optimized for the U and B-bands.}
+\label{fig1}
+\end{figure}
+
+\section{Discussion}
+\label{sect:discussion}
+
+The Super-LOTIS telescope will run every night, beginning at dusk, for 10 months of the year, excluding the Arizona summer monsoon season. Our camera control software discussed in Section 3 can schedule observations at predetermined times, enabling us to set a target list for unattended night-time observations.
+We will also develop a web interface which for real-time scheduling of targets. 
+
+Calibration targets will be selected from the UVOTSSC catalog, which will also be integrated into our software control system. We will develop an algorithm to identify catalog stars close to our targets. The luminosity of our target will be compared to the brightness of local catalog stars, and our target exposure times will be modified accordingly. Finally, we will compare our transient photometry to UVOT observations of the same transient events. This will allow us to quantitatively evaluate the quality of U-band observations from the Super-LOTIS system. Super-LOTIS has an existing data-reduction pipeline, which we will also adapt to use UVOT magnitudes from the UVOTSSC catalog.
+During commissioning, Super-LOTIS observations will be calibrated against stars from the UVOTSSC catalog to determine photometric zeropoints and color transformations into the UVOT photometric system.
+
+% $
+% limiting magnitude
+% expected SNR
+% exposure time
+% throughput improvement
+% effective wavelength
+% collecting efficiency
+% improvement over previous Super-LOTIS
+% $
+
+
+
+The development of the Super-LOTIS telescope will provide a model for future ground-based UV surveys. 
+
+\bibliography{report}   % bibliography data in report.bib
+\bibliographystyle{spiejour}   % makes bibtex use spiejour.bst
+
+
+
+% \vspace{1ex}
+% \noindent Biographies and photographs of the other authors are not available.
+
+% \listoffigures
+% \listoftables
+
+\end{document}
