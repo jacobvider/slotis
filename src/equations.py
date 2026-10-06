@@ -1,35 +1,39 @@
-# equations.py
-
 import numpy as np
-from scipy import ndimage
 import astropy.units as u
 from astropy.constants import h, c
-from synphot import SpectralElement
-from synphot.models import Empirical1D
-from specutils import Spectrum
-from specutils.manipulation import FluxConservingResampler
-from astropy.nddata import StdDevUncertainty
 from astropy.stats import sigma_clip as astropy_sigma_clip, mad_std
 from data.filters.ref_curves import load_filter_transmission
 
 def _spectral_stack(data, wavelength_grid=None):
-    """Return spectra on one wavelength grid as ``(wavelength, signals)``.
+    """
+    Return spectra on one common wavelength grid.
 
     Parameters
     ----------
     data : array-like
-        One spectrum with shape ``(n_wave, >=2)`` or repeated spectra with
-        shape ``(n_repeat, n_wave, >=2)``. Column 0 is wavelength and column 1
-        is detector signal.
+        One spectrum with shape (n_wave, >=2), or repeated spectra
+        with shape (n_repeat, n_wave, >=2).
+
+        Column 0 = wavelength
+        Column 1 = detector signal
+
     wavelength_grid : array-like, optional
-        Grid to interpolate onto. If omitted, the first spectrum defines the
-        grid.
+        Grid to interpolate onto. If omitted, the wavelength grid
+        of the first spectrum is used.
+
+    Returns
+    -------
+    wavelength_grid : ndarray
+        Common wavelength grid.
+
+    stack : ndarray
+        Signal array with shape (n_repeat, n_wave).
 
     Notes
     -----
-    Repeated laboratory scans are not assumed to have perfectly identical
-    wavelength samples. Each scan is interpolated onto a common grid before it
-    is combined.
+    Repeated laboratory scans are not assumed to have perfectly
+    identical wavelength samples. Each scan is interpolated onto
+    one common wavelength grid before being combined.
     """
     arr = np.asarray(data, dtype=float)
     if arr.ndim == 2:
@@ -62,12 +66,23 @@ def _spectral_stack(data, wavelength_grid=None):
     return (wavelength_grid, stack)
 
 def _robust_mean_sem(values, sigma=4.0, maxiters=3):
-    """Robust mean and uncertainty on the mean along repeat axis 0.
+    """
+    Robust mean and uncertainty on the mean along repeat axis 0.
 
-    Outliers are rejected independently at each wavelength using Astropy
-    sigma clipping with a median center and MAD-based scatter estimate.
-    The returned uncertainty is the standard error of the retained
-    measurements, not the raw scatter of individual scans.
+    Outliers are rejected independently at each wavelength using
+    Astropy sigma clipping with a median center and MAD-based
+    scatter estimate.
+
+    Returns
+    -------
+    mean : ndarray
+        Mean of retained measurements.
+
+    sem : ndarray
+        Standard error of the retained measurements.
+
+    n : ndarray
+        Number of retained samples at each wavelength.
     """
     values = np.asarray(values, dtype=float)
     if values.ndim != 2:
@@ -83,19 +98,20 @@ def _robust_mean_sem(values, sigma=4.0, maxiters=3):
     return (mean, sem, n)
 
 def avg_list(spectra, darks, filter_size=None, *, sigma_clip=4.0, maxiters=3):
-    """Combine repeated spectra after dark subtraction.
+    """
+    Combine repeated spectra after dark subtraction.
 
-    This version is designed for the repeated laboratory transmission scans:
+    Procedure
+    ---------
+    1. Put all scans onto the same wavelength grid.
+    2. Robustly combine light and dark measurements separately.
+    3. Subtract the mean dark signal.
+    4. Propagate the uncertainty on each mean.
 
-    1. put all scans onto the same wavelength grid;
-    2. robustly combine the light and dark measurements separately;
-    3. subtract the mean dark signal;
-    4. propagate the uncertainty on each mean.
-
-    ``filter_size`` is retained for backwards compatibility but is deliberately
-    not used to smooth the science curve. Wavelength-domain smoothing can make
-    the plotted curve look quieter while biasing real filter edges and should
-    not be used to manufacture a smaller measurement uncertainty.
+    Notes
+    -----
+    ``filter_size`` is retained only for backwards compatibility.
+    It is deliberately not used to smooth the science curve.
     """
     wavelength, spectrum_stack = _spectral_stack(spectra)
     _, dark_stack = _spectral_stack(darks, wavelength_grid=wavelength)
@@ -106,7 +122,9 @@ def avg_list(spectra, darks, filter_size=None, *, sigma_clip=4.0, maxiters=3):
     return (average, average_std)
 
 def detector_count_rate(data, dark_data, exptime, filter_size=None, *, sigma_clip=4.0, maxiters=3):
-    """Calculate the robust dark-subtracted laboratory count rate."""
+    """
+    Calculate robust dark-subtracted laboratory count rate.
+    """
     if exptime is None or exptime <= 0:
         raise ValueError('exptime must be positive')
     average, std = avg_list(data, dark_data, filter_size, sigma_clip=sigma_clip, maxiters=maxiters)
@@ -115,13 +133,19 @@ def detector_count_rate(data, dark_data, exptime, filter_size=None, *, sigma_cli
     return (rate, rate_std)
 
 def transmission(filter_rate, reference_rate, filter_rate_std, reference_rate_std, *, reference_snr_min=5.0, reference_floor_fraction=0.01):
-    """Calculate transmission and propagate statistical uncertainty.
+    """
+    Calculate filter transmission and propagated uncertainty.
 
-    The transmission is the ratio of the dark-subtracted filter and reference
-    count rates. Points are retained only where the reference measurement is
-    both positive and sufficiently well measured. A small relative reference
-    floor additionally prevents division by the weak tails of the lamp/source
-    spectrum from creating very large, nonphysical transmission excursions.
+    Transmission is
+
+        T = filter_rate / reference_rate
+
+    The uncertainty is propagated from both measurements.
+
+    Points are retained only where the reference spectrum:
+        - is positive,
+        - exceeds a small fraction of its peak,
+        - has sufficient S/N.
     """
     filter_rate = np.asarray(filter_rate, dtype=float)
     reference_rate = np.asarray(reference_rate, dtype=float)
@@ -142,24 +166,27 @@ def transmission(filter_rate, reference_rate, filter_rate_std, reference_rate_st
     return (trans, trans_std)
 
 def combine_transmission_curves(curves, *, wavelength_grid=None, min_std=1e-12):
-    """Inverse-variance combine independent transmission measurements.
+    """
+    Inverse-variance combine independent transmission measurements.
 
     Parameters
     ----------
-    curves : iterable of (wavelength, transmission, transmission_std)
-        Wavelength can be an Astropy Quantity or a plain array. All curves are
-        interpolated onto one common grid before weighting.
+    curves : iterable
+        Iterable of
+
+            (wavelength, transmission, transmission_std)
+
     wavelength_grid : optional
-        Output wavelength grid. Defaults to the wavelength grid of the first
-        curve.
+        Output wavelength grid. Defaults to the first curve.
+
+    min_std : float
+        Minimum accepted uncertainty.
 
     Returns
     -------
-    wavelength, transmission, transmission_std
-        Weighted transmission and its formal uncertainty on the weighted mean.
-
-    This is the helper to use for your 15 s + 60 s V measurements instead of
-    manually assuming their array indices correspond wavelength-for-wavelength.
+    wavelength : Quantity or ndarray
+    transmission : ndarray
+    transmission_std : ndarray
     """
     curves = list(curves)
     if not curves:
@@ -183,7 +210,7 @@ def combine_transmission_curves(curves, *, wavelength_grid=None, min_std=1e-12):
         x = _wv_values(wv)
         y = np.asarray(trans, dtype=float)
         s = np.asarray(std, dtype=float)
-        good = np.isfinite(x) & np.isfinite(y) & np.isfinite(s) & (s > 0)
+        good = np.isfinite(x) & np.isfinite(y) & np.isfinite(s) & (s > min_std)
         if np.count_nonzero(good) < 2:
             trans_stack.append(np.full(grid.size, np.nan))
             std_stack.append(np.full(grid.size, np.nan))
@@ -209,11 +236,14 @@ def combine_transmission_curves(curves, *, wavelength_grid=None, min_std=1e-12):
     return (grid, weighted_trans, weighted_std)
 
 def trans_calc(dtype, *, filter_data=None, ref_data=None, filter_dark_data=None, ref_dark_data=None, filter_exptime=None, ref_exptime=None, xml_input=None, sigma_clip=4.0, maxiters=3, reference_snr_min=5.0, reference_floor_fraction=0.01):
-    """Calculate or load a filter transmission curve.
+    """
+    Calculate or load a filter transmission curve.
 
-    For laboratory data, repeated spectra are robustly combined and the ratio
-    uncertainty is propagated from the standard errors of the light and dark
-    measurements. XML/reference curves return ``transmission_std=None``.
+    For laboratory data, repeated spectra are robustly combined,
+    dark-subtracted, divided by the reference measurement, and
+    supplied with propagated uncertainty.
+
+    For XML/reference curves, transmission_std is returned as None.
     """
     if dtype == 'lab':
         filter_arr = np.asarray(filter_data, dtype=float)
@@ -233,24 +263,12 @@ def trans_calc(dtype, *, filter_data=None, ref_data=None, filter_dark_data=None,
     raise ValueError("dtype must be either 'lab' or 'xml'")
 
 def trans_calc_combined(measurements, *, wavelength_grid=None, sigma_clip=4.0, maxiters=3, reference_snr_min=5.0, reference_floor_fraction=0.01):
-    """Process and inverse-variance combine multiple lab transmissions.
-
-    Each item in ``measurements`` is a dictionary containing:
-
-        filter_data, ref_data, filter_dark_data, ref_dark_data,
-        filter_exptime, ref_exptime
-
-    Every measurement is processed independently with wavelength alignment,
-    Astropy median/MAD sigma clipping, dark subtraction, propagated SEM, and
-    reference-SNR masking. The resulting transmission curves are then
-    interpolated onto a common wavelength grid and inverse-variance combined.
-
-    This is intended for cases such as combining the 15 s and 60 s V-filter
-    measurements without manually matching array indices.
+    """
+    Process and inverse-variance combine multiple lab transmissions.
     """
     curves = []
+    required = ('filter_data', 'ref_data', 'filter_dark_data', 'ref_dark_data', 'filter_exptime', 'ref_exptime')
     for measurement in measurements:
-        required = ('filter_data', 'ref_data', 'filter_dark_data', 'ref_dark_data', 'filter_exptime', 'ref_exptime')
         missing = [key for key in required if key not in measurement]
         if missing:
             raise ValueError('measurement is missing required key(s): ' + ', '.join(missing))
@@ -259,92 +277,77 @@ def trans_calc_combined(measurements, *, wavelength_grid=None, sigma_clip=4.0, m
     return combine_transmission_curves(curves, wavelength_grid=wavelength_grid)
 
 def evaluate_curve(wavelengths, curve_wv, curve_values):
-    return np.interp(wavelengths, curve_wv, curve_values, left=0.0, right=0.0)
+    """
+    Interpolate a response curve onto a wavelength grid.
+
+    Both wavelength arrays must be Astropy Quantities.
+    The curve wavelengths are converted to the units of the
+    requested wavelength grid before interpolation.
+    """
+    wavelengths = u.Quantity(wavelengths)
+    curve_wv = u.Quantity(curve_wv).to(wavelengths.unit)
+
+    return np.interp(
+        wavelengths.value,
+        curve_wv.value,
+        np.asarray(curve_values, dtype=float),
+        left=0.0,
+        right=0.0,
+    )
 
 def telescope_transmission(wavelengths, ccd_wv, ccd_qe, primary_wv, primary_reflectivity, secondary_wv, secondary_reflectivity):
-    """
+    """Calculate telescope + detector transmission."""
 
-    Calculate the telescope + detector transmission.
-
-
-
-    This intentionally EXCLUDES:
-
-        - filter transmission
-
-        - atmospheric transmission
-
-        - collecting area
-
-    """
     qe = evaluate_curve(wavelengths, ccd_wv, ccd_qe)
     r1 = evaluate_curve(wavelengths, primary_wv, primary_reflectivity)
     r2 = evaluate_curve(wavelengths, secondary_wv, secondary_reflectivity)
-    telescope_trans = r1 * r2 * qe
-    return telescope_trans
+
+    return r1 * r2 * qe
 
 def geometric_collecting_area(primary_diameter=60 * u.cm, secondary_diameter=24 * u.cm):
     """
-
-    Geometric collecting area of the obstructed Cassegrain aperture.
-
+    Geometric collecting area of the obstructed aperture.
     """
     primary_diameter = u.Quantity(primary_diameter)
     secondary_diameter = u.Quantity(secondary_diameter)
-    area = np.pi / 4 * ((primary_diameter ** 2) - (secondary_diameter ** 2))
+    area = np.pi / 4 * (primary_diameter ** 2 - secondary_diameter ** 2)
     return area.to(u.cm ** 2)
 
-def effective_area(wavelengths, filter_wv, filter_trans, telescope_trans, *, primary_diameter=60 * u.cm, secondary_diameter=24 * u.cm, filter_trans_std=None):
-    """
+def effective_area(wavelengths, filter_wv, filter_trans, telescope_trans, *, primary_diameter=60*u.cm, secondary_diameter=24*u.cm, filter_trans_std=None):
+    """Calculate above-atmosphere effective area."""
 
-    Calculate the above-atmosphere effective area.
-
-
-
-    The returned uncertainty currently propagates the laboratory filter
-
-    transmission uncertainty. Mirror/QE uncertainties can be added later.
-
-    """
-    collecting_area = geometric_collecting_area(primary_diameter=primary_diameter, secondary_diameter=secondary_diameter)
+    collecting_area = geometric_collecting_area(primary_diameter, secondary_diameter)
     filter_on_grid = evaluate_curve(wavelengths, filter_wv, filter_trans)
+
     a_eff = collecting_area * filter_on_grid * telescope_trans
+
     a_eff_std = None
     if filter_trans_std is not None:
         filter_std_on_grid = evaluate_curve(wavelengths, filter_wv, filter_trans_std)
         a_eff_std = collecting_area * telescope_trans * filter_std_on_grid
-    return (a_eff, a_eff_std, filter_on_grid)
+
+    return a_eff, a_eff_std, filter_on_grid
 
 def ground_effective_area(wavelengths, a_eff, atmo_wv, atmo_trans, *, a_eff_std=None):
-    """
+    """Apply atmospheric transmission to an effective-area curve."""
 
-    Apply atmospheric transmission to the effective-area curve.
-
-    """
     atmosphere = evaluate_curve(wavelengths, atmo_wv, atmo_trans)
+
     a_eff_ground = a_eff * atmosphere
-    a_eff_ground_std = None
-    if a_eff_std is not None:
-        a_eff_ground_std = a_eff_std * atmosphere
-    return (a_eff_ground, a_eff_ground_std, atmosphere)
+    a_eff_ground_std = None if a_eff_std is None else a_eff_std * atmosphere
+
+    return a_eff_ground, a_eff_ground_std, atmosphere
 
 def throughput(wavelengths, filter_wv, filter_trans, ccd_wv, ccd_qe, primary_wv, primary_reflectivity, secondary_wv, secondary_reflectivity, atmo_wv, atmo_trans):
     """
+    Calculate dimensionless ground-level system throughput.
 
-    Calculate dimensionless end-to-end throughput:
-
-        T_system =
-
-            T_filter
-
-            * R1
-
-            * R2
-
-            * QE
-
-            * T_atmosphere
-
+    T_system(lambda)
+        = T_filter
+        * R_primary
+        * R_secondary
+        * QE
+        * T_atmosphere
     """
     telescope_trans = telescope_transmission(wavelengths=wavelengths, ccd_wv=ccd_wv, ccd_qe=ccd_qe, primary_wv=primary_wv, primary_reflectivity=primary_reflectivity, secondary_wv=secondary_wv, secondary_reflectivity=secondary_reflectivity)
     filter_on_grid = evaluate_curve(wavelengths, filter_wv, filter_trans)
@@ -354,248 +357,396 @@ def throughput(wavelengths, filter_wv, filter_trans, ccd_wv, ccd_qe, primary_wv,
 
 def source_count_rate(wavelengths, flux_lambda, throughput, collecting_area):
     """
-
     Calculate predicted detected photoelectron rate.
 
+    For a photon-counting detector,
+
+        C = integral[
+                F_lambda(lambda)
+                * lambda / (h c)
+                * A_geom
+                * T_system(lambda)
+                d lambda
+            ]
+
+    which is equivalent to integrating the source photon flux
+    against the system effective area.
+
+    Parameters
+    ----------
+    wavelengths : Quantity
+        Wavelength grid.
+
+    flux_lambda : Quantity
+        Spectral flux density, convertible to
+
+            erg / (s cm^2 Angstrom)
+
+    throughput : array-like
+        Dimensionless system throughput sampled on ``wavelengths``.
+
+    collecting_area : Quantity
+        Geometric collecting area.
+
+    Returns
+    -------
+    rate : Quantity
+        Predicted detected rate in 1/s.
     """
     lam = u.Quantity(wavelengths).to(u.AA)
     F_lambda = u.Quantity(flux_lambda).to(u.erg / (u.s * u.cm ** 2 * u.AA))
     area = u.Quantity(collecting_area).to(u.cm ** 2)
+    throughput = np.asarray(throughput, dtype=float)
+    if lam.shape != F_lambda.shape:
+        raise ValueError('wavelengths and flux_lambda must have the same shape')
+    if lam.shape != throughput.shape:
+        raise ValueError('wavelengths and throughput must have the same shape')
     photon_energy = (h * c / lam).to(u.erg)
     photon_flux_density = F_lambda / photon_energy
-    detected_rate_density = photon_flux_density * area * np.asarray(throughput, dtype=float)
+    detected_rate_density = photon_flux_density * area * throughput
     rate = np.trapezoid(detected_rate_density.value, x=lam.value) * detected_rate_density.unit * u.AA
     return rate.to(1 / u.s)
 
-def photometric_zero_point(magnitude, count_rate, magnitude_std=0.0, count_rate_std=0.0):
-    """Calculate photometric zero point and propagated uncertainty."""
-
-    if isinstance(count_rate, u.Quantity):
-        rate = count_rate.to_value(1 / u.s)
-    else:
-        rate = np.asarray(count_rate, dtype=float)
-
-    if isinstance(count_rate_std, u.Quantity):
-        rate_std = count_rate_std.to_value(1 / u.s)
-    else:
-        rate_std = np.asarray(count_rate_std, dtype=float)
-
-    magnitude = np.asarray(magnitude, dtype=float)
-    magnitude_std = np.asarray(magnitude_std, dtype=float)
-
-    if np.any(rate <= 0):
-        raise ValueError("count_rate must be positive.")
-
-    zero_point = magnitude + 2.5 * np.log10(rate)
-
-    zero_point_std = np.sqrt(
-        magnitude_std**2
-        + ((2.5 / np.log(10)) * (rate_std / rate))**2
-    )
-
-    return zero_point, zero_point_std
-
-def instrumental_magnitude(count_rate):
+def source_count_rate_from_effective_area(wavelengths, flux_lambda, effective_area_curve):
     """
+    Calculate source count rate directly from an effective-area curve.
 
-    m_inst = -2.5 log10(C)
+    C = integral[
+            F_lambda(lambda)
+            * lambda / (h c)
+            * A_eff(lambda)
+            d lambda
+        ]
 
+    This is mathematically equivalent to ``source_count_rate`` but
+    is often the cleaner form for publication because effective area
+    already includes collecting area and throughput.
     """
-    if isinstance(count_rate, u.Quantity):
-        rate = count_rate.to_value(1 / u.s)
-    else:
-        rate = np.asarray(count_rate, dtype=float)
-    if np.any(rate <= 0):
-        raise ValueError('count_rate must be positive.')
-    return -2.5 * np.log10(rate)
+    lam = u.Quantity(wavelengths).to(u.AA)
+    F_lambda = u.Quantity(flux_lambda).to(u.erg / (u.s * u.cm ** 2 * u.AA))
+    a_eff = u.Quantity(effective_area_curve).to(u.cm ** 2)
+    if lam.shape != F_lambda.shape or lam.shape != a_eff.shape:
+        raise ValueError('wavelengths, flux_lambda, and effective_area_curve must have the same shape')
+    photon_energy = (h * c / lam).to(u.erg)
+    photon_flux_density = F_lambda / photon_energy
+    detected_rate_density = photon_flux_density * a_eff
+    rate = np.trapezoid(detected_rate_density.value, x=lam.value) * detected_rate_density.unit * u.AA
+    return rate.to(1 / u.s)
 
-def fit_color_transformation(standard_magnitudes, count_rates, colors, order=1):
+def photometric_count_rate(source_wavelengths, flux_lambda, collecting_area, filter_dtype, *, filter_data=None, ref_data=None, filter_dark_data=None, ref_dark_data=None, filter_exptime=None, ref_exptime=None, xml_input=None, ccd_wv=None, ccd_qe=None, primary_wv=None, primary_reflectivity=None, secondary_wv=None, secondary_reflectivity=None, atmo_wv=None, atmo_trans=None):
     """
-
-    Test whether the inferred zero point changes systematically with color.
-
-
-
-    order = 1:
-
-        m_standard
-
-            = m_inst
-
-            + ZP
-
-            + c1 * color
-
-
-
-    order = 2:
-
-        m_standard
-
-            = m_inst
-
-            + ZP
-
-            + c1 * color
-
-            + c2 * color^2
-
-
-
-    For a U-band calibration, `colors` could be (U - B).
-
-
-
-    Returns coefficients in ascending order:
-
-        [ZP, c1]
-
-    or
-
-        [ZP, c1, c2]
-
-    """
-    if order not in (0, 1, 2):
-        raise ValueError('order must be 0, 1, or 2')
-    standard_magnitudes = np.asarray(standard_magnitudes, dtype=float)
-    colors = np.asarray(colors, dtype=float)
-    m_inst = instrumental_magnitude(count_rates)
-    inferred_zp = standard_magnitudes - m_inst
-    coefficients = np.polynomial.polynomial.polyfit(colors, inferred_zp, deg=order)
-    fitted_zp = np.polynomial.polynomial.polyval(colors, coefficients)
-    residuals = inferred_zp - fitted_zp
-    return {'coefficients': coefficients, 'zero_point': coefficients[0], 'inferred_zero_points': inferred_zp, 'fitted_zero_points': fitted_zp, 'residuals': residuals}
-
-def count_rate_from_magnitude(magnitude, zero_point):
-    """
-
-    Calculate expected count rate for a target magnitude.
-
-    """
-    rate = 10 ** ((zero_point - magnitude) / 2.5)
-    return rate / u.s
-
-def source_electrons(count_rate, exptime):
-    """
-
-    Calculate expected source electrons during one exposure.
-
-    """
-    if isinstance(count_rate, u.Quantity):
-        rate = count_rate.to_value(1 / u.s)
-    else:
-        rate = np.asarray(count_rate, dtype=float)
-    if isinstance(exptime, u.Quantity):
-        t = exptime.to_value(u.s)
-    else:
-        t = float(exptime)
-    return rate * t
-
-def signal_to_noise(count_rate, exptime, n_pix, sky_rate_per_pix, *, dark_current=0.0001, read_noise=3.5):
-    """
-
-    Calculate SNR.
-
-
-
-    Parameters
-
-    ----------
-
-    count_rate
-
-        Source count rate in e-/s.
-
-
-
-    exptime
-
-        Exposure time in seconds.
-
-
-
-    n_pix
-
-        Number of pixels in the photometric aperture.
-
-
-
-    sky_rate_per_pix
-
-        Sky-background rate in e-/s/pixel.
-
-
-
-    dark_current
-
-        Dark current in e-/s/pixel.
-
-        Default from your plan: 1e-4.
-
-
-
-    read_noise
-
-        Read noise in e-/pixel/read.
-
-        Default from your plan: 3.5.
-
-    """
-    if isinstance(exptime, u.Quantity):
-        t = exptime.to_value(u.s)
-    else:
-        t = float(exptime)
-    S = source_electrons(count_rate, t)
-    variance = S + n_pix * (sky_rate_per_pix * t + dark_current * t + read_noise ** 2)
-    return S / np.sqrt(variance)
-
-def synthetic_superlotis_calibration(source_wavelengths, flux_lambda, standard_magnitude, filter_dtype, filter_data=None, ref_data=None, filter_dark_data=None, ref_dark_data=None, filter_exptime=None, ref_exptime=None, xml_input=None, ccd_wv=None, ccd_qe=None, primary_wv=None, primary_reflectivity=None, secondary_wv=None, secondary_reflectivity=None, atmo_wv=None, atmo_trans=None, primary_diameter=60 * u.cm, secondary_diameter=24 * u.cm, uvot_count_rate=None, target_magnitude=None, exptime=300 * u.s, n_pix=None, sky_rate_per_pix=None, dark_current=0.0001, read_noise=3.5, snr_threshold=None):
-    """
-
-    Run the synthetic Super-LOTIS calibration in the order in your outline.
-
-
-
-    The returned dictionary contains all major intermediate products so they
-
-    can be plotted and checked individually.
-
-    """
-    wavelengths = u.Quantity(source_wavelengths)
-    filter_wv, filter_trans, filter_trans_std = trans_calc(filter_dtype, filter_data=filter_data, ref_data=ref_data, filter_dark_data=filter_dark_data, ref_dark_data=ref_dark_data, filter_exptime=filter_exptime, ref_exptime=ref_exptime, xml_input=xml_input)
-    telescope_trans = telescope_transmission(wavelengths=wavelengths, ccd_wv=ccd_wv, ccd_qe=ccd_qe, primary_wv=primary_wv, primary_reflectivity=primary_reflectivity, secondary_wv=secondary_wv, secondary_reflectivity=secondary_reflectivity)
-    collecting_area = geometric_collecting_area(primary_diameter=primary_diameter, secondary_diameter=secondary_diameter)
-    a_eff, a_eff_std, filter_on_grid = effective_area(wavelengths=wavelengths, filter_wv=filter_wv, filter_trans=filter_trans, telescope_trans=telescope_trans, primary_diameter=primary_diameter, secondary_diameter=secondary_diameter, filter_trans_std=filter_trans_std)
-    a_eff_ground, a_eff_ground_std, atmosphere_on_grid = ground_effective_area(wavelengths=wavelengths, a_eff=a_eff, atmo_wv=atmo_wv, atmo_trans=atmo_trans, a_eff_std=a_eff_std)
-    system_throughput = (a_eff_ground / collecting_area).to_value(u.dimensionless_unscaled)
-    predicted_count_rate = source_count_rate(wavelengths=wavelengths, flux_lambda=flux_lambda, throughput=system_throughput, collecting_area=collecting_area)
-    uvot_count_rate_ratio = None
-    if uvot_count_rate is not None:
-        if isinstance(uvot_count_rate, u.Quantity):
-            uvot_rate = uvot_count_rate.to(1 / u.s)
-        else:
-            uvot_rate = uvot_count_rate / u.s
-        uvot_count_rate_ratio = (predicted_count_rate / uvot_rate).to_value(u.dimensionless_unscaled)
-    zero_point = photometric_zero_point(magnitude=standard_magnitude, count_rate=predicted_count_rate)
-    results = {'wavelengths': wavelengths, 'collecting_area': collecting_area, 'filter_transmission': filter_on_grid, 'telescope_transmission': telescope_trans, 'atmospheric_transmission': atmosphere_on_grid, 'effective_area': a_eff, 'effective_area_std': a_eff_std, 'ground_effective_area': a_eff_ground, 'ground_effective_area_std': a_eff_ground_std, 'system_throughput': system_throughput, 'predicted_count_rate': predicted_count_rate, 'synthetic_zero_point': zero_point, 'uvot_count_rate_ratio': uvot_count_rate_ratio}
-    if target_magnitude is not None:
-        target_rate = count_rate_from_magnitude(magnitude=target_magnitude, zero_point=zero_point)
-        S = source_electrons(count_rate=target_rate, exptime=exptime)
-        results['target_count_rate'] = target_rate
-        results['source_electrons'] = S
-        if n_pix is not None and sky_rate_per_pix is not None:
-            snr = signal_to_noise(count_rate=target_rate, exptime=exptime, n_pix=n_pix, sky_rate_per_pix=sky_rate_per_pix, dark_current=dark_current, read_noise=read_noise)
-            results['snr'] = snr
-            if snr_threshold is not None:
-                results['detected'] = snr >= snr_threshold
-    return results
-
-def photometric_count_rate(source_wavelengths, flux_lambda, collecting_area, filter_dtype, filter_data=None, ref_data=None, filter_dark_data=None, ref_dark_data=None, filter_exptime=None, ref_exptime=None, xml_input=None, ccd_wv=None, ccd_qe=None, primary_wv=None, primary_reflectivity=None, secondary_wv=None, secondary_reflectivity=None, atmo_wv=None, atmo_trans=None):
-    """
-
-    Calculate predicted source count rate using the reorganized response model.
-
+    Calculate predicted source count rate from the full response model.
     """
     filter_wv, filter_trans, _ = trans_calc(filter_dtype, filter_data=filter_data, ref_data=ref_data, filter_dark_data=filter_dark_data, ref_dark_data=ref_dark_data, filter_exptime=filter_exptime, ref_exptime=ref_exptime, xml_input=xml_input)
     wavelengths, system_throughput = throughput(wavelengths=source_wavelengths, filter_wv=filter_wv, filter_trans=filter_trans, ccd_wv=ccd_wv, ccd_qe=ccd_qe, primary_wv=primary_wv, primary_reflectivity=primary_reflectivity, secondary_wv=secondary_wv, secondary_reflectivity=secondary_reflectivity, atmo_wv=atmo_wv, atmo_trans=atmo_trans)
     return source_count_rate(wavelengths=wavelengths, flux_lambda=flux_lambda, throughput=system_throughput, collecting_area=collecting_area)
+
+def source_electrons(count_rate, exptime):
+    """
+    Number of detected source electrons in one exposure.
+    """
+    if isinstance(count_rate, u.Quantity):
+        rate = count_rate.to_value(1 / u.s)
+    else:
+        rate = np.asarray(count_rate, dtype=float)
+    if isinstance(exptime, u.Quantity):
+        t = exptime.to_value(u.s)
+    else:
+        t = float(exptime)
+    if t <= 0:
+        raise ValueError('exptime must be positive')
+    if np.any(rate < 0):
+        raise ValueError('count_rate cannot be negative')
+    return rate * t
+
+def _noise_rate_value(value, name):
+    """
+    Convert a rate-like input to a numerical value in 1/s.
+
+    Pixel-normalized quantities should be supplied numerically
+    in e-/s/pixel, because the pixel count is handled separately.
+    """
+    if isinstance(value, u.Quantity):
+        try:
+            return value.to_value(1 / u.s)
+        except u.UnitConversionError:
+            raise u.UnitConversionError(f'{name} must be convertible to 1/s, or supplied numerically in e-/s/pixel.')
+    return float(value)
+
+def signal_to_noise(count_rate, exptime, n_pix, sky_rate_per_pix, *, dark_current=0.0001, read_noise=3.5, n_reads=1):
+    """
+    CCD signal-to-noise ratio for aperture photometry.
+
+    Uses
+
+        SNR = N_source / sqrt(
+            N_source
+            + N_sky
+            + N_dark
+            + N_read
+        )
+
+    with
+
+        N_source = C_source * t
+
+        N_sky = n_pix * C_sky * t
+
+        N_dark = n_pix * C_dark * t
+
+        N_read = n_pix * n_reads * RN^2
+
+    Parameters
+    ----------
+    count_rate : float or Quantity
+        Detected source rate in e-/s.
+
+    exptime : float or Quantity
+        Exposure time.
+
+    n_pix : float
+        Number of pixels in the photometric aperture.
+
+    sky_rate_per_pix : float or Quantity
+        Sky-background rate in e-/s/pixel.
+
+        If a Quantity is supplied, use units convertible to 1/s;
+        the per-pixel normalization is represented by ``n_pix``.
+
+    dark_current : float or Quantity, optional
+        Dark current in e-/s/pixel.
+
+    read_noise : float, optional
+        Read noise in e-/pixel/read.
+
+    n_reads : int, optional
+        Number of statistically independent detector reads
+        contributing to the exposure.
+
+    Returns
+    -------
+    snr : float or ndarray
+        Signal-to-noise ratio.
+    """
+    if isinstance(exptime, u.Quantity):
+        t = exptime.to_value(u.s)
+    else:
+        t = float(exptime)
+    if isinstance(count_rate, u.Quantity):
+        source_rate = count_rate.to_value(1 / u.s)
+    else:
+        source_rate = np.asarray(count_rate, dtype=float)
+    sky_rate = _noise_rate_value(sky_rate_per_pix, 'sky_rate_per_pix')
+    dark_rate = _noise_rate_value(dark_current, 'dark_current')
+    n_pix = float(n_pix)
+    n_reads = int(n_reads)
+    read_noise = float(read_noise)
+    if t <= 0:
+        raise ValueError('exptime must be positive')
+    if n_pix <= 0:
+        raise ValueError('n_pix must be positive')
+    if n_reads <= 0:
+        raise ValueError('n_reads must be positive')
+    if np.any(source_rate < 0):
+        raise ValueError('count_rate cannot be negative')
+    if sky_rate < 0 or dark_rate < 0 or read_noise < 0:
+        raise ValueError('noise terms cannot be negative')
+    source_counts = source_rate * t
+    background_variance = n_pix * (sky_rate * t + dark_rate * t + n_reads * read_noise ** 2)
+    total_variance = source_counts + background_variance
+    with np.errstate(divide='ignore', invalid='ignore'):
+        snr = source_counts / np.sqrt(total_variance)
+    return snr
+
+def limiting_count_rate(exptime, n_pix, sky_rate_per_pix, *, dark_current=0.0001, read_noise=3.5, n_reads=1, snr_threshold=5.0):
+    """
+    Solve analytically for the source count rate required to reach
+    a specified CCD signal-to-noise ratio.
+
+    Starting from
+
+        q = N / sqrt(N + B)
+
+    where
+
+        N = source electrons
+
+        B = n_pix * (
+                C_sky * t
+                + C_dark * t
+                + n_reads * RN^2
+            )
+
+    the positive solution is
+
+        N_lim = 0.5 * [
+            q^2
+            + sqrt(q^4 + 4 q^2 B)
+        ]
+
+    and
+
+        C_lim = N_lim / t.
+
+    Returns
+    -------
+    count_rate_lim : Quantity
+        Required source count rate in 1/s.
+    """
+    if isinstance(exptime, u.Quantity):
+        t = exptime.to_value(u.s)
+    else:
+        t = float(exptime)
+    sky_rate = _noise_rate_value(sky_rate_per_pix, 'sky_rate_per_pix')
+    dark_rate = _noise_rate_value(dark_current, 'dark_current')
+    n_pix = float(n_pix)
+    n_reads = int(n_reads)
+    read_noise = float(read_noise)
+    q = float(snr_threshold)
+    if t <= 0:
+        raise ValueError('exptime must be positive')
+    if n_pix <= 0:
+        raise ValueError('n_pix must be positive')
+    if n_reads <= 0:
+        raise ValueError('n_reads must be positive')
+    if q <= 0:
+        raise ValueError('snr_threshold must be positive')
+    if sky_rate < 0 or dark_rate < 0 or read_noise < 0:
+        raise ValueError('noise terms cannot be negative')
+    background_variance = n_pix * (sky_rate * t + dark_rate * t + n_reads * read_noise ** 2)
+    source_counts_lim = 0.5 * (q ** 2 + np.sqrt(q ** 4 + 4.0 * q ** 2 * background_variance))
+    count_rate_lim = source_counts_lim / t
+    return count_rate_lim / u.s
+
+def magnitude_from_count_rate_ratio(reference_magnitude, reference_count_rate, target_count_rate):
+    """
+    Convert a count-rate ratio into a magnitude.
+
+    For two spectra with the same spectral shape but different
+    overall normalizations,
+
+        m_target - m_ref
+            = -2.5 log10(
+                C_target / C_ref)
+
+    therefore
+
+        m_target
+            = m_ref- 2.5 log10(
+                    C_target / C_ref
+                ).
+
+    No explicit photometric zeropoint is calculated.
+
+    Important
+    ---------
+    The reference and target are assumed to have the same SED shape.
+    The target is therefore a scaled version of the reference SED.
+
+    If ``reference_magnitude`` is a Swift/UVOT-u magnitude, the
+    returned magnitude is a predicted UVOT-u-equivalent magnitude
+    for a source with that same SED shape.
+    """
+    if isinstance(reference_count_rate, u.Quantity):
+        ref_rate = reference_count_rate.to_value(1 / u.s)
+    else:
+        ref_rate = np.asarray(reference_count_rate, dtype=float)
+    if isinstance(target_count_rate, u.Quantity):
+        target_rate = target_count_rate.to_value(1 / u.s)
+    else:
+        target_rate = np.asarray(target_count_rate, dtype=float)
+    if np.any(ref_rate <= 0):
+        raise ValueError('reference_count_rate must be positive')
+    if np.any(target_rate <= 0):
+        raise ValueError('target_count_rate must be positive')
+    return np.asarray(reference_magnitude, dtype=float) - 2.5 * np.log10(target_rate / ref_rate)
+
+def limiting_magnitude_from_reference(reference_magnitude, reference_count_rate, exptime, n_pix, sky_rate_per_pix, *, dark_current=0.0001, read_noise=3.5, n_reads=1, snr_threshold=5.0):
+    """
+    Calculate a limiting magnitude without a synthetic zeropoint.
+
+    Procedure
+    ---------
+    1. Determine the source count rate required to reach the requested S/N using the CCD noise equation.
+
+    2. Compare that limiting count rate with the predicted Super-LOTIS count rate of a reference SED whose magnitude is known.
+
+    3. Use m_lim = m_ref - 2.5 log10(C_lim / C_ref).
+
+    Returns
+    -------
+    limiting_magnitude : float or ndarray
+    limiting_count_rate : Quantity
+    snr_check : float or ndarray
+        S/N obtained by feeding the limiting count rate back into
+        ``signal_to_noise``. This should agree with snr_threshold
+        to numerical precision.
+    """
+    count_rate_lim = limiting_count_rate(exptime=exptime, n_pix=n_pix, sky_rate_per_pix=sky_rate_per_pix, dark_current=dark_current, read_noise=read_noise, n_reads=n_reads, snr_threshold=snr_threshold)
+    mag_lim = magnitude_from_count_rate_ratio(reference_magnitude=reference_magnitude, reference_count_rate=reference_count_rate, target_count_rate=count_rate_lim)
+    snr_check = signal_to_noise(count_rate=count_rate_lim, exptime=exptime, n_pix=n_pix, sky_rate_per_pix=sky_rate_per_pix, dark_current=dark_current, read_noise=read_noise, n_reads=n_reads)
+    return (mag_lim, count_rate_lim, snr_check)
+
+def superlotis_limiting_magnitude(source_wavelengths, flux_lambda, reference_magnitude, filter_dtype, *, filter_data=None, ref_data=None, filter_dark_data=None, ref_dark_data=None, filter_exptime=None, ref_exptime=None, xml_input=None, ccd_wv=None, ccd_qe=None, primary_wv=None, primary_reflectivity=None, secondary_wv=None, secondary_reflectivity=None, atmo_wv=None, atmo_trans=None, primary_diameter=60 * u.cm, secondary_diameter=24 * u.cm, exptime=300 * u.s, n_pix=None, sky_rate_per_pix=None, dark_current=0.0001, read_noise=3.5, n_reads=1, snr_threshold=5.0):
+    """
+    Predict the Super-LOTIS limiting magnitude directly from a
+    reference SED without calculating a synthetic zeropoint.
+
+    The input ``flux_lambda`` must correspond to the same absolute
+    source represented by ``reference_magnitude``.
+
+    Example
+    -------
+    ``flux_lambda``:
+        CALSPEC spectrum of a calibration star.
+
+    ``reference_magnitude``:
+        That same star's Swift/UVOT-u magnitude.
+
+    Calculation
+    -----------
+    reference SED
+        -> Super-LOTIS ground effective area
+        -> predicted reference count rate
+
+    CCD noise model
+        -> limiting Super-LOTIS count rate
+
+    count-rate ratio
+        -> limiting magnitude in the reference magnitude system
+
+    Important
+    ---------
+    Because Super-LOTIS U and Swift/UVOT u do not have identical
+    spectral response curves, the resulting limiting magnitude is
+    SED-dependent. For the paper, this should be evaluated for more
+    than one representative reference SED if the passband mismatch
+    is significant.
+    """
+    if n_pix is None:
+        raise ValueError('n_pix is required for a limiting-magnitude calculation')
+    if sky_rate_per_pix is None:
+        raise ValueError('sky_rate_per_pix is required for a limiting-magnitude calculation')
+    wavelengths_q = u.Quantity(source_wavelengths)
+    wavelength_unit = wavelengths_q.unit
+    wavelengths = wavelengths_q.to_value(wavelength_unit)
+
+    def _curve_wavelength_values(curve_wv):
+        curve_q = u.Quantity(curve_wv)
+        return curve_q.to_value(wavelength_unit)
+    filter_wv, filter_trans, filter_trans_std = trans_calc(filter_dtype, filter_data=filter_data, ref_data=ref_data, filter_dark_data=filter_dark_data, ref_dark_data=ref_dark_data, filter_exptime=filter_exptime, ref_exptime=ref_exptime, xml_input=xml_input)
+    filter_wv_values = _curve_wavelength_values(filter_wv)
+    ccd_wv_values = _curve_wavelength_values(ccd_wv)
+    primary_wv_values = _curve_wavelength_values(primary_wv)
+    secondary_wv_values = _curve_wavelength_values(secondary_wv)
+    atmo_wv_values = _curve_wavelength_values(atmo_wv)
+    telescope_trans = telescope_transmission(wavelengths=wavelengths, ccd_wv=ccd_wv_values, ccd_qe=ccd_qe, primary_wv=primary_wv_values, primary_reflectivity=primary_reflectivity, secondary_wv=secondary_wv_values, secondary_reflectivity=secondary_reflectivity)
+    collecting_area = geometric_collecting_area(primary_diameter=primary_diameter, secondary_diameter=secondary_diameter)
+    a_eff, a_eff_std, filter_on_grid = effective_area(wavelengths=wavelengths, filter_wv=filter_wv_values, filter_trans=filter_trans, telescope_trans=telescope_trans, primary_diameter=primary_diameter, secondary_diameter=secondary_diameter, filter_trans_std=filter_trans_std)
+    a_eff_ground, a_eff_ground_std, atmosphere_on_grid = ground_effective_area(wavelengths=wavelengths, a_eff=a_eff, atmo_wv=atmo_wv_values, atmo_trans=atmo_trans, a_eff_std=a_eff_std)
+    reference_count_rate = source_count_rate_from_effective_area(wavelengths=wavelengths_q, flux_lambda=flux_lambda, effective_area_curve=a_eff_ground)
+    count_rate_lim = limiting_count_rate(exptime=exptime, n_pix=n_pix, sky_rate_per_pix=sky_rate_per_pix, dark_current=dark_current, read_noise=read_noise, n_reads=n_reads, snr_threshold=snr_threshold)
+    magnitude_lim = magnitude_from_count_rate_ratio(reference_magnitude=reference_magnitude, reference_count_rate=reference_count_rate, target_count_rate=count_rate_lim)
+    snr_check = signal_to_noise(count_rate=count_rate_lim, exptime=exptime, n_pix=n_pix, sky_rate_per_pix=sky_rate_per_pix, dark_current=dark_current, read_noise=read_noise, n_reads=n_reads)
+    system_throughput = (a_eff_ground / collecting_area).to_value(u.dimensionless_unscaled)
+    return {'wavelengths': wavelengths_q, 'collecting_area': collecting_area, 'filter_transmission': filter_on_grid, 'telescope_transmission': telescope_trans, 'atmospheric_transmission': atmosphere_on_grid, 'effective_area': a_eff, 'effective_area_std': a_eff_std, 'ground_effective_area': a_eff_ground, 'ground_effective_area_std': a_eff_ground_std, 'system_throughput': system_throughput, 'reference_magnitude': reference_magnitude, 'reference_count_rate': reference_count_rate, 'limiting_count_rate': count_rate_lim, 'limiting_magnitude': magnitude_lim, 'snr_threshold': snr_threshold, 'snr_check': snr_check, 'exptime': u.Quantity(exptime, u.s), 'n_pix': n_pix, 'sky_rate_per_pix': sky_rate_per_pix, 'dark_current': dark_current, 'read_noise': read_noise, 'n_reads': n_reads}
